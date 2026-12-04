@@ -1,7 +1,7 @@
 """Testa instalar, atualizar e remover, com um GitHub simulado e pastas temporárias.
 
-Uso: python teste_instalacao.py exe   (monta e testa o .exe; precisa do PyInstaller)
-     python teste_instalacao.py pyw   (testa a versão que usa o Python instalado)
+Uso: python .github/teste_instalacao.py exe   (monta e testa o .exe; precisa do PyInstaller)
+     python .github/teste_instalacao.py pyw   (testa a versão que usa o Python instalado)
 """
 import ctypes as C
 import ctypes.wintypes as W
@@ -20,6 +20,7 @@ from pathlib import Path
 EXE = sys.argv[1] == "exe"
 NOME = "ScreenManager.exe" if EXE else "screen_manager.pyw"
 PASTA = Path(__file__).resolve().parent
+PROJETO = PASTA.parent
 RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
 REMOVER = r"Software\Microsoft\Windows\CurrentVersion\Uninstall\ScreenManager"
 SIM, NAO = 6, 7
@@ -74,7 +75,7 @@ def responder(resposta):
 
 def montar(pasta, versao, porta):
     """Gera o programa com esta versão, consultando o GitHub simulado a cada 2 segundos."""
-    codigo = (PASTA / "screen_manager.pyw").read_text("utf-8")
+    codigo = (PROJETO / "screen_manager.pyw").read_text("utf-8")
     linha = next(x for x in codigo.splitlines() if x.startswith("VERSAO = "))
     for de, para in {linha: f'VERSAO = "{versao}"', "time.sleep(60)": "time.sleep(2)", "60_000": "1500",
                      "time.sleep(6 * 60 * 60)": "time.sleep(2)",

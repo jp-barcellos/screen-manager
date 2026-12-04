@@ -34,7 +34,7 @@ O manual completo está no programa: clique com o botão direito no ícone da ba
 
 ## Atualizações e privacidade
 
-O programa procura versões novas nesta página do GitHub e se atualiza sozinho quando não está em uso. Ele não envia seus dados nem a imagem da sua tela para lugar nenhum. Suas regiões, layouts e atalhos ficam no seu computador, em `%APPDATA%\ScreenManager`.
+O programa procura versões novas nesta página do GitHub e se atualiza sozinho quando não está em uso. Para atualizar na hora, clique com o botão direito no ícone da bandeja e escolha **Procurar atualização**. Ele não envia seus dados nem a imagem da sua tela para lugar nenhum. Suas regiões, layouts e atalhos ficam no seu computador, em `%APPDATA%\ScreenManager`.
 
 ## Remover
 

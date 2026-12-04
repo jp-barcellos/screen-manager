@@ -23,7 +23,7 @@ import winreg
 from pathlib import Path
 from tkinter import messagebox
 
-VERSAO = "1.1.1"  # aumente para publicar uma atualização
+VERSAO = "1.2.0"  # aumente para publicar uma atualização
 REPOSITORIO = "jp-barcellos/screen-manager"
 
 # ---------------------------------------------------------------- Ajustes
@@ -89,6 +89,7 @@ A janela fixada ganha uma borda verde fina. Ao sair do programa, todas são solt
 # Seus dados e atualizações
 Onde fica salvo :: Regiões, layouts e atalhos ficam só neste computador, em %APPDATA%\\ScreenManager.
 Atualizações :: Se foi instalado, o programa se atualiza sozinho quando não está em uso.
+Atualizar agora :: Clique em "Procurar atualização" no menu da bandeja. Ao lado aparece a sua versão.
 Remover :: Configurações do Windows > Aplicativos > {titulo}.
 
 # Se algo não funcionar
@@ -525,6 +526,7 @@ class Nativo(threading.Thread):
         user32.AppendMenuW(menu, 8 if inicia_com_windows() else 0, 3, "Iniciar com o Windows")
         user32.AppendMenuW(menu, 0, 6, "Configurar atalhos")
         user32.AppendMenuW(menu, 0, 5, "Manual de instruções")
+        user32.AppendMenuW(menu, 0, 7, f"Procurar atualização\tversão {VERSAO}")
         user32.AppendMenuW(menu, 0, 4, "Sair")
         x, y = posicao_mouse()
         user32.SetForegroundWindow(self.hwnd)  # sem isso o menu não fecha ao clicar fora
@@ -533,7 +535,8 @@ class Nativo(threading.Thread):
         if escolha == 3:
             definir_inicio_com_windows(not inicia_com_windows())
         elif escolha:
-            self.eventos.put(({1: "abrir", 2: "parar", 4: "sair", 5: "abrir_manual", 6: "abrir_atalhos"}[escolha],))
+            self.eventos.put(({1: "abrir", 2: "parar", 4: "sair", 5: "abrir_manual", 6: "abrir_atalhos",
+                               7: "procurar_atualizacao"}[escolha],))
 
     # --- espelho
     def _atualizar_espelho(self):
@@ -637,9 +640,29 @@ class App:
             self.atualizar_zonas()
         self.raiz.after(20 if self.arrastada else 50, self.verificar_eventos)
 
-    def atualizar(self, novo):
+    def avisar(self, texto):
+        self.nativo._bandeja(1, texto)
+
+    def procurar_atualizacao(self):
+        if PROGRAMA != INSTALADO.resolve():
+            return self.avisar("Esta cópia roda direto da pasta do código e não se atualiza sozinha.")
+        self.avisar("Procurando atualização...")
+
+        def procurar():
+            try:
+                novo = baixar_atualizacao()
+                self.eventos.put(("atualizar", novo, True) if novo else
+                                 ("avisar", f"Você já tem a versão mais nova ({VERSAO})."))
+            except Exception:
+                self.eventos.put(("avisar", "Não consegui procurar. Verifique a internet e tente de novo."))
+        threading.Thread(target=procurar, daemon=True).start()
+
+    def atualizar(self, novo, pedida=False):
         """Troca o programa pela versão nova e reabre, mas nunca no meio do uso."""
         if self.nativo.regiao or self.seletor or self.fixadas or self.arrastada or self.config_atalhos:
+            if pedida:
+                self.avisar("Versão nova baixada. Ela será instalada quando você parar de compartilhar a tela, "
+                            "soltar as janelas fixadas e fechar as janelas do programa.")
             return self.raiz.after(60_000, self.atualizar, novo)
         trocar_programa(novo)
         self.reiniciar = True

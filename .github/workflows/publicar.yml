@@ -20,10 +20,10 @@ jobs:
           python-version: "3.13"
       - run: pip install pyinstaller==6.22.3
       - name: Testar instalação, atualização e remoção
-        run: python teste_instalacao.py exe
+        run: python .github/teste_instalacao.py exe
       - name: Montar o .exe
         run: |
-          python -m PyInstaller --onefile --windowed --name ScreenManager --icon icone.ico screen_manager.pyw
+          python -m PyInstaller --onefile --windowed --name ScreenManager --icon .github/icone.ico screen_manager.pyw
           timeout 60 dist/ScreenManager.exe --teste
       - name: Publicar a versão nova
         if: github.ref == 'refs/heads/main'
