@@ -1,0 +1,26 @@
+# Publica uma versão nova sempre que VERSAO muda no screen_manager.pyw.
+name: Publicar
+on:
+  push:
+    branches: [main]
+permissions:
+  contents: write
+jobs:
+  publicar:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+      - shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          versao="v$(sed -n 's/^VERSAO = "\([^"]*\)".*/\1/p' screen_manager.pyw)"
+          if gh release view "$versao" > /dev/null 2>&1; then
+            echo "$versao já foi publicada"
+            exit 0
+          fi
+          timeout 60 python screen_manager.pyw --teste
+          gh release create "$versao" screen_manager.pyw --title "$versao" --generate-notes
