@@ -8,13 +8,21 @@ Programa gratuito para Windows que divide a tela em regiões. Foi feito para que
 
 ## Instalar
 
-Precisa do Windows 11 ou do Windows 10 versão 2004 ou mais nova.
+Precisa do Windows 11 ou do Windows 10 versão 2004 ou mais nova, de 64 bits.
 
-1. Instale o Python: [baixar o instalador oficial](https://www.python.org/ftp/python/3.13.15/python-3.13.15-amd64.exe). Pode aceitar as opções padrão. O Python da Microsoft Store não serve.
-2. Baixe o programa: [screen_manager.pyw](https://github.com/jp-barcellos/screen-manager/releases/latest/download/screen_manager.pyw).
-3. Dê dois cliques no arquivo baixado e responda às perguntas. Uma delas é se ele deve abrir junto com o Windows.
+1. Baixe o [ScreenManager.exe](https://github.com/jp-barcellos/screen-manager/releases/latest/download/ScreenManager.exe).
+2. Dê dois cliques nele e responda às perguntas. Uma delas é se o programa deve abrir junto com o Windows.
+
+Se aparecer "O Windows protegeu o computador", clique em **Mais informações > Executar assim mesmo**. O aviso aparece porque o programa não tem assinatura digital paga. O código é aberto e está todo nesta página.
 
 O programa fica na bandeja, perto do relógio. O ícone pode estar escondido na setinha `^`.
+
+### Se o Windows bloquear e não der a opção de executar
+
+Isso acontece quando o Smart App Control está ligado. Não precisa desligar essa proteção, use a versão em Python:
+
+1. Instale o Python com o [instalador oficial](https://www.python.org/ftp/python/3.13.15/python-3.13.15-amd64.exe). O Python da Microsoft Store não serve.
+2. Baixe o [screen_manager.pyw](https://github.com/jp-barcellos/screen-manager/releases/latest/download/screen_manager.pyw) e dê dois cliques nele.
 
 ## Começar a usar
 

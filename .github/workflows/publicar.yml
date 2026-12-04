@@ -1,26 +1,36 @@
-# Publica uma versão nova sempre que VERSAO muda no screen_manager.pyw.
+# Monta e testa o .exe a cada envio. Na main, publica quando VERSAO muda no screen_manager.pyw.
 name: Publicar
-on:
-  push:
-    branches: [main]
+on: push
 permissions:
   contents: write
 jobs:
   publicar:
     runs-on: windows-latest
+    timeout-minutes: 20
+    defaults:
+      run:
+        shell: bash
+    env:
+      PYTHONUTF8: "1"
+      GH_TOKEN: ${{ github.token }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
         with:
           python-version: "3.13"
-      - shell: bash
-        env:
-          GH_TOKEN: ${{ github.token }}
+      - run: pip install pyinstaller==6.22.3
+      - name: Testar instalação, atualização e remoção
+        run: python teste_instalacao.py exe
+      - name: Montar o .exe
+        run: |
+          python -m PyInstaller --onefile --windowed --name ScreenManager --icon icone.ico screen_manager.pyw
+          timeout 60 dist/ScreenManager.exe --teste
+      - name: Publicar a versão nova
+        if: github.ref == 'refs/heads/main'
         run: |
           versao="v$(sed -n 's/^VERSAO = "\([^"]*\)".*/\1/p' screen_manager.pyw)"
           if gh release view "$versao" > /dev/null 2>&1; then
             echo "$versao já foi publicada"
-            exit 0
+          else
+            gh release create "$versao" dist/ScreenManager.exe screen_manager.pyw --title "$versao" --generate-notes
           fi
-          timeout 60 python screen_manager.pyw --teste
-          gh release create "$versao" screen_manager.pyw --title "$versao" --generate-notes

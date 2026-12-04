@@ -14,6 +14,7 @@ import queue
 import shutil
 import subprocess
 import sys
+import tempfile
 import threading
 import time
 import tkinter as tk
@@ -22,7 +23,7 @@ import winreg
 from pathlib import Path
 from tkinter import messagebox
 
-VERSAO = "1.0.0"  # aumente para publicar uma atualização
+VERSAO = "1.1.0"  # aumente para publicar uma atualização
 REPOSITORIO = "jp-barcellos/screen-manager"
 
 # ---------------------------------------------------------------- Ajustes
@@ -45,7 +46,11 @@ QUADROS_POR_SEGUNDO = 30
 COR = "#22c55e"
 TITULO = "Screen Manager"  # nome que aparece na lista de janelas do Meet
 CONFIG = Path(os.environ["APPDATA"]) / "ScreenManager" / "regioes.json"
-INSTALADO = Path(os.environ["LOCALAPPDATA"]) / "Programs" / "ScreenManager" / "screen_manager.pyw"
+# Funciona de dois jeitos: como .exe, com o Python embutido, ou como .pyw, com o Python instalado no computador.
+EXE = getattr(sys, "frozen", False)
+PROGRAMA = Path(sys.executable if EXE else __file__).resolve()
+INSTALADO = (Path(os.environ["LOCALAPPDATA"]) / "Programs" / "ScreenManager"
+             / ("ScreenManager.exe" if EXE else "screen_manager.pyw"))
 MENU_INICIAR = Path(os.environ["APPDATA"]) / "Microsoft/Windows/Start Menu/Programs" / f"{TITULO}.lnk"
 
 # ---------------------------------------------------------------- Manual
@@ -248,7 +253,7 @@ def inicia_com_windows():
         return False
 
 
-def definir_inicio_com_windows(ligar, arquivo=__file__):
+def definir_inicio_com_windows(ligar, arquivo=PROGRAMA):
     with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CHAVE_RUN, 0, winreg.KEY_SET_VALUE) as chave:
         if ligar:
             winreg.SetValueEx(chave, "RegiaoMeet", 0, winreg.REG_SZ, subprocess.list2cmdline(comando(arquivo)))
@@ -258,6 +263,8 @@ def definir_inicio_com_windows(ligar, arquivo=__file__):
 
 def comando(arquivo, *opcoes):
     """Comando que abre o programa sem janela de terminal."""
+    if EXE:
+        return [str(arquivo), *opcoes]
     return [str(Path(sys.executable).with_name("pythonw.exe")), str(Path(arquivo).resolve()), *opcoes]
 
 
@@ -298,21 +305,32 @@ def instalar():
     iniciar = perguntar("Abrir automaticamente quando o Windows iniciar?\n\n"
                         "Você pode mudar isso depois, no menu do ícone da bandeja.")
     fechar_aberto()
-    INSTALADO.parent.mkdir(parents=True, exist_ok=True)
-    shutil.copyfile(__file__, INSTALADO)
+    trocar_programa(PROGRAMA.read_bytes())
     definir_inicio_com_windows(iniciar, INSTALADO)
     criar_atalho = ("$a = (New-Object -ComObject WScript.Shell).CreateShortcut($env:SM_ATALHO); "
                     "$a.TargetPath = $env:SM_PROGRAMA; $a.Arguments = $env:SM_ARQUIVO; $a.Save()")
-    programa, arquivo = comando(INSTALADO)
+    programa, *argumentos = comando(INSTALADO)
     subprocess.run(["powershell", "-NoProfile", "-Command", criar_atalho], creationflags=0x08000000, env={
-        **os.environ, "SM_ATALHO": str(MENU_INICIAR), "SM_PROGRAMA": programa, "SM_ARQUIVO": f'"{arquivo}"'})
+        **os.environ, "SM_ATALHO": str(MENU_INICIAR), "SM_PROGRAMA": programa,
+        "SM_ARQUIVO": subprocess.list2cmdline(argumentos)})
     subprocess.Popen(comando(INSTALADO))
+
+
+def trocar_programa(novo):
+    """Grava esta versão no lugar da instalada. Um .exe aberto não pode ser apagado, mas pode ser renomeado."""
+    INSTALADO.parent.mkdir(parents=True, exist_ok=True)
+    temporario = INSTALADO.with_suffix(".novo")
+    temporario.write_bytes(novo)
+    if INSTALADO.exists():
+        INSTALADO.replace(INSTALADO.with_suffix(".antigo"))
+    temporario.replace(INSTALADO)
 
 
 def registrar_instalacao():
     """Faz o programa aparecer em Configurações > Aplicativos."""
     with winreg.CreateKey(winreg.HKEY_CURRENT_USER, CHAVE_REMOVER) as chave:
         for nome, valor in {"DisplayName": TITULO, "DisplayVersion": VERSAO, "Publisher": REPOSITORIO.split("/")[0],
+                            "DisplayIcon": comando(INSTALADO)[0],
                             "UninstallString": subprocess.list2cmdline(comando(INSTALADO, "--remover"))}.items():
             winreg.SetValueEx(chave, nome, 0, winreg.REG_SZ, valor)
         for nome in ("NoModify", "NoRepair"):
@@ -327,7 +345,8 @@ def remover():
     definir_inicio_com_windows(False)
     winreg.DeleteKey(winreg.HKEY_CURRENT_USER, CHAVE_REMOVER)
     MENU_INICIAR.unlink(missing_ok=True)
-    INSTALADO.unlink(missing_ok=True)
+    INSTALADO.replace(Path(tempfile.gettempdir()) / INSTALADO.name)  # o .exe aberto não consegue se apagar
+    shutil.rmtree(INSTALADO.parent, ignore_errors=True)
     if apagar_dados:
         shutil.rmtree(CONFIG.parent, ignore_errors=True)
 
@@ -349,7 +368,8 @@ def baixar_atualizacao():
         novo = resposta.read()
     if arquivo["digest"] != "sha256:" + hashlib.sha256(novo).hexdigest():
         raise ValueError("download incompleto ou alterado")
-    compile(novo, INSTALADO.name, "exec")  # não troca por um arquivo que nem abriria
+    if not EXE:
+        compile(novo, INSTALADO.name, "exec")  # não troca por um arquivo que nem abriria
     return novo
 
 
@@ -620,9 +640,7 @@ class App:
         """Troca o programa pela versão nova e reabre, mas nunca no meio do uso."""
         if self.nativo.regiao or self.seletor or self.fixadas or self.arrastada or self.config_atalhos:
             return self.raiz.after(60_000, self.atualizar, novo)
-        temporario = INSTALADO.with_suffix(".novo")
-        temporario.write_bytes(novo)
-        temporario.replace(INSTALADO)
+        trocar_programa(novo)
         self.reiniciar = True
         self.sair()
 
@@ -1067,9 +1085,9 @@ def main():
         return tk.Tk().destroy()
     if "--remover" in sys.argv:
         return remover()
-    este = Path(__file__).resolve()
-    instalado = este == INSTALADO.resolve()
-    if not instalado and not (este.parent / ".git").exists():  # na pasta do código-fonte, roda direto
+    os.environ["PYINSTALLER_RESET_ENVIRONMENT"] = "1"  # o .exe que este abrir roda de forma independente
+    instalado = PROGRAMA == INSTALADO.resolve()
+    if not instalado and not (PROGRAMA.parent / ".git").exists():  # na pasta do código-fonte, roda direto
         return instalar()
     mutex = kernel32.CreateMutexW(None, False, MUTEX)
     if C.get_last_error() == 183:  # já está aberto: só mostra o seletor
