@@ -23,7 +23,7 @@ import winreg
 from pathlib import Path
 from tkinter import messagebox
 
-VERSAO = "1.1.0"  # aumente para publicar uma atualização
+VERSAO = "1.1.1"  # aumente para publicar uma atualização
 REPOSITORIO = "jp-barcellos/screen-manager"
 
 # ---------------------------------------------------------------- Ajustes
@@ -254,7 +254,8 @@ def inicia_com_windows():
 
 
 def definir_inicio_com_windows(ligar, arquivo=PROGRAMA):
-    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CHAVE_RUN, 0, winreg.KEY_SET_VALUE) as chave:
+    # CreateKeyEx porque, em um Windows recém-instalado, essa chave pode ainda não existir.
+    with winreg.CreateKeyEx(winreg.HKEY_CURRENT_USER, CHAVE_RUN, 0, winreg.KEY_SET_VALUE) as chave:
         if ligar:
             winreg.SetValueEx(chave, "RegiaoMeet", 0, winreg.REG_SZ, subprocess.list2cmdline(comando(arquivo)))
         elif inicia_com_windows():
